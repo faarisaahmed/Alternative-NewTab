@@ -6,6 +6,8 @@ A minimal, customizable replacement for Chrome's new tab page. You arrange frost
 ![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Vanilla JS](https://img.shields.io/badge/vanilla-JS-F7DF1E?logo=javascript&logoColor=black)
 
+**[Try it live →](https://faarisaahmed.github.io/Alternative-NewTab/)**
+
 ## Features
 
 - **Widgets**
@@ -24,6 +26,12 @@ A minimal, customizable replacement for Chrome's new tab page. You arrange frost
 - **Private and lightweight**: no build step, no dependencies, no tracking, no extension permissions.
 
 ## Installation
+
+### Use it on the web
+
+Open **https://faarisaahmed.github.io/Alternative-NewTab/** and set it as your homepage or start page. Everything works on the web, including drag-and-drop and wallpapers.
+
+### Install as a Chrome extension (replaces the new tab page)
 
 1. Clone the repository:
    ```bash
@@ -52,8 +60,8 @@ A minimal, customizable replacement for Chrome's new tab page. You arrange frost
 
 ```
 .
+├── index.html      # Page markup (served by GitHub Pages and the extension)
 ├── manifest.json   # Chrome extension manifest (Manifest V3)
-├── newtab.html     # New tab page markup
 ├── newtab.css      # Styles
 └── newtab.js       # Widgets, grid, drag-and-drop, persistence
 ```

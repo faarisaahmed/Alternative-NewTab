@@ -4,6 +4,6 @@
   "description": "A minimal, customizable new tab page with draggable glass widgets and your own wallpaper.",
   "version": "1.2",
   "chrome_url_overrides": {
-    "newtab": "newtab.html"
+    "newtab": "index.html"
   }
 }
