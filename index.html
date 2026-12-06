@@ -33,6 +33,7 @@
       <hr class="menu__sep">
       <button class="menu__item" type="button" role="menuitem" data-action="wallpaper">Change wallpaper</button>
       <button class="menu__item" type="button" role="menuitem" data-action="remove-wallpaper" id="removeWallpaperItem" hidden>Remove wallpaper</button>
+      <button class="menu__item" type="button" role="menuitem" data-action="font">Font</button>
       <button class="menu__item" type="button" role="menuitem" data-action="reset">Reset layout</button>
     </div>
     <button id="menuButton" class="dock-btn" type="button" data-icon="plus"
@@ -54,7 +55,7 @@
       <h2 id="linkDialogTitle" class="dialog__title">Add shortcut</h2>
 
       <div class="link-preview">
-        <div class="link-preview__icon"><img id="linkPreviewIcon" alt="" hidden></div>
+        <div id="linkPreviewIcon" class="link-preview__icon"></div>
         <div class="link-preview__text">
           <strong id="linkPreviewName">Shortcut</strong>
           <span id="linkPreviewHost">Enter a web address</span>
@@ -70,6 +71,12 @@
       <label class="field">
         <span>Name</span>
         <input id="linkName" name="name" type="text" placeholder="Optional" autocomplete="off" maxlength="40">
+      </label>
+
+      <label class="field">
+        <span>Icon <em>optional</em></span>
+        <input id="linkIcon" name="icon" type="text" inputmode="url" placeholder="Automatic, or paste an image address"
+               autocomplete="off" spellcheck="false">
       </label>
 
       <div class="field">
@@ -88,6 +95,19 @@
         <button id="linkSave" class="btn btn--primary" type="submit">Add</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="fontDialog" class="dialog" aria-labelledby="fontDialogTitle">
+    <div class="dialog__form">
+      <div>
+        <h2 id="fontDialogTitle" class="dialog__title">Font</h2>
+        <p class="dialog__subtitle">Used for the clock, greeting, search bar and links.</p>
+      </div>
+      <div id="fontOptions" class="font-grid" role="radiogroup" aria-labelledby="fontDialogTitle"></div>
+      <div class="dialog__actions">
+        <button id="fontDone" class="btn btn--primary" type="button">Done</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

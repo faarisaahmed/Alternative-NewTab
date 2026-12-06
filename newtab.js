@@ -8,6 +8,7 @@ const GAP = 10; // space between widgets in px
 const STORAGE = {
   layout: "tabLayout",
   theme: "theme",
+  font: "font",
   legacyWallpaper: "wallpaperImage", // wallpapers used to live in localStorage
 };
 
@@ -26,6 +27,18 @@ const WIDGET_TYPES = {
   greeting: { label: "Greeting", w: 4, h: 1, render: renderGreeting },
   notes: { label: "Notes", w: 2, h: 2, render: renderNotes },
 };
+
+// Fonts for the clock, greeting, search bar and links. The first one is the default.
+const FONTS = [
+  { id: "playfair", label: "Playfair Display", family: '"Playfair Display", Georgia, serif', google: "Playfair+Display:wght@400;600" },
+  { id: "inter", label: "Inter", family: '"Inter", system-ui, sans-serif', google: "Inter:wght@400;600" },
+  { id: "poppins", label: "Poppins", family: '"Poppins", system-ui, sans-serif', google: "Poppins:wght@400;600" },
+  { id: "lora", label: "Lora", family: '"Lora", Georgia, serif', google: "Lora:wght@400;600" },
+  { id: "space-grotesk", label: "Space Grotesk", family: '"Space Grotesk", system-ui, sans-serif', google: "Space+Grotesk:wght@400;600" },
+  { id: "caveat", label: "Caveat", family: '"Caveat", cursive', google: "Caveat:wght@400;600" },
+  { id: "jetbrains-mono", label: "JetBrains Mono", family: '"JetBrains Mono", ui-monospace, monospace', google: "JetBrains+Mono:wght@400;600" },
+  { id: "system", label: "System", family: "var(--font-ui)" },
+];
 
 const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -54,6 +67,7 @@ const linkForm = $("#linkForm");
 const linkUrl = $("#linkUrl");
 const linkName = $("#linkName");
 const linkError = $("#linkError");
+const linkIcon = $("#linkIcon");
 const linkPreviewIcon = $("#linkPreviewIcon");
 const linkPreviewName = $("#linkPreviewName");
 const linkPreviewHost = $("#linkPreviewHost");
@@ -110,13 +124,30 @@ function normalizeUrl(raw) {
 }
 
 /** "https://www.github.com/foo" → "Github", "news.bbc.co.uk" → "Bbc" */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// docs.google.com hosts several apps, told apart by the first path segment
+const GOOGLE_DOCS_APPS = { document: "Docs", spreadsheets: "Sheets", presentation: "Slides", forms: "Forms", drawings: "Drawings" };
+
+/** "https://www.github.com/foo" → "Github", "news.bbc.co.uk" → "Bbc", "mail.google.com" → "Gmail" */
 function nameFromUrl(url) {
   try {
-    const parts = new URL(url).hostname.replace(/^www\./, "").split(".");
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, "");
+    const firstSegment = parsed.pathname.split("/")[1] ?? "";
+
+    // Google apps: name them after the app, not "Google"
+    const googleApp = host.match(/^([a-z0-9-]+)\.google\.com$/)?.[1];
+    if (googleApp === "docs") return GOOGLE_DOCS_APPS[firstSegment] ?? "Docs";
+    if (googleApp === "mail") return "Gmail";
+    if (googleApp) return capitalize(googleApp);
+    if (/^google\.[a-z.]+$/.test(host) && firstSegment === "maps") return "Maps";
+
+    const parts = host.split(".");
     let name = parts.length > 1 ? parts[parts.length - 2] : parts[0];
     const looksLikeCountryDomain = parts.length > 2 && name.length <= 3 && parts.at(-1).length === 2;
     if (looksLikeCountryDomain) name = parts[parts.length - 3];
-    return name.charAt(0).toUpperCase() + name.slice(1);
+    return capitalize(name);
   } catch {
     return "";
   }
@@ -130,9 +161,41 @@ function hostOf(url) {
   }
 }
 
+const googleProductIcon = (name) => `https://ssl.gstatic.com/images/branding/product/2x/${name}_2020q4_48dp.png`;
+
+// Google products the favicon service gets wrong (it shows the plain "G"), mostly
+// because they share a host with other products.
+const ICON_OVERRIDES = [
+  { test: (u) => u.hostname === "docs.google.com" && u.pathname.startsWith("/forms"), icon: googleProductIcon("forms") },
+  { test: (u) => u.hostname === "forms.gle", icon: googleProductIcon("forms") },
+  { test: (u) => u.hostname === "classroom.google.com", icon: "https://ssl.gstatic.com/classroom/ic_product_classroom_144.png" },
+  { test: (u) => /^(www\.)?google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith("/maps"), lookup: "https://maps.google.com/" },
+];
+
+/**
+ * Icon for a link. Google's faviconV2 service looks at the path as well as the host, so
+ * docs.google.com/document, /spreadsheets and /presentation get the Docs, Sheets and Slides
+ * icons instead of the generic Google logo. Only the first path segment is sent, never
+ * document IDs or query strings.
+ */
 function faviconUrl(url) {
-  const host = hostOf(url);
-  return host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64` : "";
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "";
+  }
+
+  const override = ICON_OVERRIDES.find((o) => o.test(parsed));
+  if (override?.icon) return override.icon;
+
+  // The trailing slash matters: ".../document/" gets the Docs icon, ".../document" doesn't
+  const firstSegment = parsed.pathname.split("/")[1] ?? "";
+  const target = override?.lookup ?? `${parsed.origin}/${firstSegment ? firstSegment + "/" : ""}`;
+  return (
+    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL" +
+    `&size=64&url=${encodeURIComponent(target)}`
+  );
 }
 
 // ---------- Theme (accent color & glass tone from the wallpaper) ----------
@@ -480,6 +543,8 @@ function addWidget(data, { place = "auto", animate = true } = {}) {
     widget.url = normalizeUrl(data.url);
     if (!widget.url) return null;
     widget.name = String(data.name ?? "").trim() || nameFromUrl(widget.url);
+    const icon = data.icon ? normalizeUrl(data.icon) : null;
+    if (icon) widget.icon = icon;
   }
   if (data.type === "notes") widget.text = String(data.text ?? "");
 
@@ -564,13 +629,18 @@ function renderLink(widget) {
   return link;
 }
 
-function faviconImage(widget) {
-  const img = h("img", { class: "favicon", src: faviconUrl(widget.url), alt: "", draggable: "false" });
-  img.addEventListener(
-    "error",
-    () => img.replaceWith(h("span", { class: "favicon letter-icon" }, widget.name.charAt(0).toUpperCase())),
-    { once: true }
-  );
+/** Icon for a link: the custom icon if set, otherwise the site's favicon, otherwise its first letter. */
+function faviconImage({ url, name, icon }) {
+  const letter = () => h("span", { class: "favicon letter-icon" }, (name || hostOf(url) || "?").charAt(0).toUpperCase());
+  const src = icon || faviconUrl(url);
+  if (!src) return letter();
+
+  const img = h("img", { class: "favicon", src, alt: "", draggable: "false", referrerpolicy: "no-referrer" });
+  img.addEventListener("error", () => img.replaceWith(letter()), { once: true });
+  if (!icon) {
+    // When it has no icon for a site, the favicon service sends a generic 16px globe.
+    img.addEventListener("load", () => img.naturalWidth <= 16 && img.replaceWith(letter()), { once: true });
+  }
   return img;
 }
 
@@ -707,6 +777,7 @@ function serialize(widget) {
   const data = { type: widget.type, x: widget.x, y: widget.y };
   if (widget.name != null) data.name = widget.name;
   if (widget.url != null) data.url = widget.url;
+  if (widget.icon) data.icon = widget.icon;
   if (widget.text) data.text = widget.text;
   return data;
 }
@@ -787,6 +858,7 @@ menu.addEventListener("click", (e) => {
     saveLayout();
   } else if (action === "wallpaper") wallpaperInput.click();
   else if (action === "remove-wallpaper") removeWallpaper();
+  else if (action === "font") openFontDialog();
   else if (action === "reset") resetLayout();
 });
 
@@ -800,6 +872,7 @@ function openLinkDialog({ widget = null, type = "link-small" } = {}) {
   linkForm.reset();
   linkUrl.value = widget?.url ?? "";
   linkName.value = widget?.name ?? "";
+  linkIcon.value = widget?.icon ?? "";
   linkForm.elements.size.value = widget?.type ?? type;
   nameEdited = Boolean(widget);
 
@@ -808,34 +881,40 @@ function openLinkDialog({ widget = null, type = "link-small" } = {}) {
   $("#linkDelete").hidden = !widget;
   setLinkError(null);
   updatePreview();
-  refreshPreviewIcon.now(normalizeUrl(linkUrl.value));
+  refreshPreviewIcon.now();
 
   linkDialog.showModal();
   linkUrl.focus();
   linkUrl.select();
 }
 
-function setLinkError(message) {
+function setLinkError(message, field = linkUrl) {
   linkError.hidden = !message;
   linkError.textContent = message ?? "";
-  linkUrl.setAttribute("aria-invalid", String(Boolean(message)));
+  linkUrl.setAttribute("aria-invalid", String(Boolean(message) && field === linkUrl));
+  linkIcon.setAttribute("aria-invalid", String(Boolean(message) && field === linkIcon));
 }
 
 function updatePreview() {
   const url = normalizeUrl(linkUrl.value);
   linkPreviewName.textContent = linkName.value.trim() || (url && nameFromUrl(url)) || "Shortcut";
   linkPreviewHost.textContent = url ? hostOf(url) : "Enter a web address";
-  refreshPreviewIcon(url);
+  refreshPreviewIcon();
 }
 
-const refreshPreviewIcon = Object.assign(debounce(setPreviewIcon, 250), { now: setPreviewIcon });
+// Rebuilds the preview icon (debounced, since it fetches from the network)
+const refreshPreviewIcon = Object.assign(debounce(setPreviewIcon, 300), { now: setPreviewIcon });
 
-function setPreviewIcon(url) {
-  linkPreviewIcon.hidden = !url;
-  if (url) linkPreviewIcon.src = faviconUrl(url);
+function setPreviewIcon() {
+  const url = normalizeUrl(linkUrl.value);
+  const icon = normalizeUrl(linkIcon.value);
+  linkPreviewIcon.replaceChildren(url ? faviconImage({ url, name: linkPreviewName.textContent, icon }) : "");
 }
 
-linkPreviewIcon.addEventListener("error", () => (linkPreviewIcon.hidden = true));
+linkIcon.addEventListener("input", () => {
+  setLinkError(null);
+  refreshPreviewIcon();
+});
 
 linkUrl.addEventListener("input", () => {
   setLinkError(null);
@@ -860,13 +939,21 @@ linkForm.addEventListener("submit", (e) => {
     return;
   }
 
+  const iconInput = linkIcon.value.trim();
+  const icon = iconInput ? normalizeUrl(iconInput) : null;
+  if (iconInput && !icon) {
+    setLinkError("The icon should be an image address, or leave it empty for automatic", linkIcon);
+    linkIcon.focus();
+    return;
+  }
+
   const name = linkName.value.trim() || nameFromUrl(url);
   const type = linkForm.elements.size.value;
 
   if (editingWidget) {
-    updateLink(editingWidget, { url, name, type });
+    updateLink(editingWidget, { url, name, type, icon });
   } else {
-    addWidget({ type, url, name });
+    addWidget({ type, url, name, icon });
   }
   saveLayout();
   linkDialog.close();
@@ -885,9 +972,11 @@ linkDialog.addEventListener("click", (e) => {
   if (e.target === linkDialog) linkDialog.close();
 });
 
-function updateLink(widget, { url, name, type }) {
+function updateLink(widget, { url, name, type, icon }) {
   const oldType = widget.type;
   Object.assign(widget, { url, name, type });
+  if (icon) widget.icon = icon;
+  else delete widget.icon;
 
   if (WIDGET_TYPES[type].w !== WIDGET_TYPES[oldType].w) {
     const { w, h } = sizeOf(widget);
@@ -967,6 +1056,61 @@ function linkTextFromHtml(html) {
   return text.length > 40 ? text.slice(0, 39).trimEnd() + "…" : text;
 }
 
+// ---------- Font ----------
+
+const fontDialog = $("#fontDialog");
+const fontOptions = $("#fontOptions");
+const loadedFonts = new Set(["playfair"]); // Playfair is linked in index.html
+
+function loadFonts(fonts) {
+  const missing = fonts.filter((font) => font.google && !loadedFonts.has(font.id));
+  if (!missing.length) return;
+  missing.forEach((font) => loadedFonts.add(font.id));
+  const families = missing.map((font) => `family=${font.google}`).join("&");
+  document.head.append(h("link", { rel: "stylesheet", href: `https://fonts.googleapis.com/css2?${families}&display=swap` }));
+}
+
+function currentFontId() {
+  const saved = localStorage.getItem(STORAGE.font);
+  return FONTS.some((font) => font.id === saved) ? saved : FONTS[0].id;
+}
+
+function applyFont(id) {
+  const font = FONTS.find((f) => f.id === id) ?? FONTS[0];
+  loadFonts([font]);
+  document.documentElement.style.setProperty("--font-display", font.family);
+  fontOptions.querySelectorAll(".font-option").forEach((option) => {
+    option.setAttribute("aria-checked", String(option.dataset.font === font.id));
+  });
+}
+
+function openFontDialog() {
+  loadFonts(FONTS); // so every option previews in its own font
+  applyFont(currentFontId());
+  fontDialog.showModal();
+  fontOptions.querySelector('[aria-checked="true"]')?.focus();
+}
+
+FONTS.forEach((font, index) => {
+  const option = h(
+    "button",
+    { class: "font-option", type: "button", role: "radio", "data-font": font.id, style: `font-family: ${font.family}` },
+    h("span", { class: "font-option__sample" }, "Aa"),
+    h("span", { class: "font-option__name" }, font.label + (index === 0 ? " (default)" : ""))
+  );
+  option.addEventListener("click", () => {
+    if (font.id === FONTS[0].id) localStorage.removeItem(STORAGE.font);
+    else localStorage.setItem(STORAGE.font, font.id);
+    applyFont(font.id);
+  });
+  fontOptions.append(option);
+});
+
+$("#fontDone").addEventListener("click", () => fontDialog.close());
+fontDialog.addEventListener("click", (e) => {
+  if (e.target === fontDialog) fontDialog.close();
+});
+
 // ---------- Right-click menu ----------
 
 const contextMenu = $("#contextMenu");
@@ -1038,7 +1182,7 @@ function hideToast() {
 // ---------- Keyboard ----------
 
 document.addEventListener("keydown", (e) => {
-  if (linkDialog.open) return;
+  if (linkDialog.open || fontDialog.open) return;
 
   if (e.key === "Escape") {
     if (contextMenu.classList.contains("is-open")) closeContextMenu();
@@ -1062,6 +1206,7 @@ window.addEventListener("pagehide", saveLayout);
 // ---------- Init ----------
 
 applyTheme(loadCachedTheme());
+applyFont(currentFontId());
 document.querySelectorAll("[data-icon]").forEach((el) => el.append(icon(el.dataset.icon)));
 widgetArea.append(dropGhost);
 loadLayout();
