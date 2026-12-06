@@ -1,0 +1,218 @@
+/* ---------- Base ---------- */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  background-color: #222;
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-attachment: fixed;
+  background-size: cover;
+  color: white;
+}
+
+/* Green glow around the viewport while edit mode is on */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: inset 0 0 35px rgba(100, 255, 100, 0.35);
+  border: 2px solid rgba(144, 238, 144, 0.15);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+body.edit-mode-active::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+#widgetArea {
+  position: absolute;
+  top: 80px;
+  left: 60px;
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+}
+
+/* ---------- Control buttons ---------- */
+
+.control-btn {
+  position: absolute;
+  bottom: 20px;
+  padding: 12px 18px;
+  border-radius: 25px;
+  backdrop-filter: blur(15px);
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  z-index: 10000;
+  transition: all 0.3s ease;
+  user-select: none;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+#addButton {
+  left: 20px;
+  display: none;
+}
+
+#editButton {
+  right: 20px;
+  font-size: 18px;
+}
+
+#wallpaperButton {
+  right: 95px;
+  font-size: 18px;
+}
+
+/* ---------- Add-widget panel ---------- */
+
+#addPanel {
+  position: absolute;
+  bottom: 75px;
+  left: 20px;
+  padding: 10px;
+  border-radius: 20px;
+  backdrop-filter: blur(15px);
+  background: rgba(0, 0, 0, 0.7);
+  display: none;
+  z-index: 10001;
+}
+
+#addPanel div {
+  padding: 8px 15px;
+  cursor: pointer;
+}
+
+#addPanel div:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+}
+
+#addPanel .danger {
+  color: #ff8888;
+  border-top: 1px solid #444;
+  margin-top: 5px;
+}
+
+/* ---------- Widgets ---------- */
+
+.widget {
+  position: absolute;
+  margin: 5px;
+  border-radius: 25px;
+  backdrop-filter: blur(20px);
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  transition: left 0.3s ease-out, top 0.3s ease-out, transform 0.2s ease, background 0.4s ease;
+}
+
+.edit-mode-active .widget {
+  cursor: grab;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.dragging {
+  transition: none !important;
+  z-index: 1000;
+  transform: scale(1.05);
+  cursor: grabbing !important;
+}
+
+/* Links */
+.link-content {
+  width: 100%;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  text-decoration: none;
+  text-align: center;
+  font-family: "Playfair Display", serif;
+  font-weight: 600;
+}
+
+.edit-mode-active .link-content {
+  pointer-events: none;
+}
+
+.small-icon {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+}
+
+.small-text {
+  max-width: 60px;
+  font-size: 11px;
+  opacity: 0.9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Search bar */
+.search-widget {
+  padding: 0 15px;
+}
+
+.search-form {
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  width: 100%;
+  padding: 10px 15px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 15px;
+  outline: none;
+  color: white;
+  font-family: "Playfair Display", serif;
+  font-size: 16px;
+}
+
+.edit-mode-active .search-input {
+  pointer-events: none;
+}
+
+/* Clock */
+.clock {
+  flex-direction: column;
+  font-family: "Playfair Display", serif;
+}
+
+.clock-time {
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+
+.clock-date {
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}

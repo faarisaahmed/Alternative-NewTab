@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&display=swap">
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <div id="widgetArea"></div>
+
+  <div id="addButton" class="control-btn">+ Add</div>
+  <div id="wallpaperButton" class="control-btn" title="Change wallpaper">⧉</div>
+  <div id="editButton" class="control-btn" title="Edit layout">✎</div>
+  <input type="file" id="wallpaperInput" accept="image/*" hidden>
+
+  <div id="addPanel">
+    <div data-action="clock">Clock</div>
+    <div data-action="search">Search Bar (4x1)</div>
+    <div data-action="link-large">Custom Link (2x1)</div>
+    <div data-action="link-small">Small Shortcut (1x1)</div>
+    <div data-action="clear" class="danger">Clear All</div>
+  </div>
+
+  <script src="newtab.js"></script>
+</body>
+</html>
