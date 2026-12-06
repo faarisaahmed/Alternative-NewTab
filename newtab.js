@@ -265,63 +265,102 @@ const store = (() => {
 })();
 
 let wallpaperUrl = null;
+let glassUrl = null;
 let wallpaperVersion = 0; // bumps on every change so a slow load can't overwrite a newer pick
 
-async function showWallpaper(blob) {
-  const version = ++wallpaperVersion;
-  removeWallpaperItem.hidden = !blob;
+// How glass surfaces treat the wallpaper behind them, per wallpaper tone
+const GLASS_LOOK = {
+  dark: { blur: 24, filter: "saturate(1.6) brightness(0.9)" },
+  light: { blur: 24, filter: "saturate(1.4) brightness(0.62)" },
+};
 
-  if (!blob) {
-    wallpaperEl.style.backgroundImage = "";
-    wallpaperEl.classList.add("is-loaded");
-  } else {
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.src = url;
+/**
+ * Makes a small blurred copy of the wallpaper for glass surfaces to display.
+ * This replaces CSS backdrop-filter, which left hard seams across tiles in Chrome.
+ */
+async function makeGlassImage(blob, tone) {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  // Screen px per canvas px once the image is stretched to cover the viewport
+  const coverScale = Math.max(window.innerWidth / width, window.innerHeight / height);
+  const { blur, filter } = GLASS_LOOK[tone] ?? GLASS_LOOK.dark;
+
+  const canvas = h("canvas", { width, height });
+  const ctx = canvas.getContext("2d");
+  ctx.filter = filter; // unblurred base layer, so edges don't fade out where the blur runs off the image
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  ctx.filter = `blur(${Math.max(1, blur / coverScale)}px) ${filter}`;
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  const out = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  return out ? URL.createObjectURL(out) : null;
+}
+
+async function showWallpaper(blob, tone = document.body.dataset.tone) {
+  const version = ++wallpaperVersion;
+  let url = null;
+  let glass = null;
+
+  if (blob) {
+    url = URL.createObjectURL(blob);
     try {
+      const img = new Image();
+      img.src = url;
       await img.decode();
     } catch {
       URL.revokeObjectURL(url);
       showToast("That image couldn't be loaded.");
       return false;
     }
+    glass = await makeGlassImage(blob, tone).catch(() => null);
     if (version !== wallpaperVersion) {
       URL.revokeObjectURL(url);
+      if (glass) URL.revokeObjectURL(glass);
       return false;
     }
-    wallpaperEl.style.backgroundImage = `url("${url}")`;
-    wallpaperEl.classList.add("is-loaded");
-    if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl);
-    wallpaperUrl = url;
   }
+
+  wallpaperEl.style.backgroundImage = url ? `url("${url}")` : "";
+  const rootStyle = document.documentElement.style;
+  if (url) rootStyle.setProperty("--glass-image", `url("${glass ?? url}")`);
+  else rootStyle.removeProperty("--glass-image");
+
+  if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl);
+  if (glassUrl) URL.revokeObjectURL(glassUrl);
+  wallpaperUrl = url;
+  glassUrl = glass;
+
+  removeWallpaperItem.hidden = !blob;
+  wallpaperEl.classList.add("is-loaded");
+  document.body.classList.add("is-ready");
   return true;
 }
 
 async function setWallpaper(blob) {
-  if (!blob?.type.startsWith("image/")) {
+  if (!blob?.type?.startsWith("image/")) {
     showToast("Please choose an image file.");
     return;
   }
-  if (!(await showWallpaper(blob))) return;
+
+  const theme = await themeFromImage(blob).catch(() => DEFAULT_THEME);
+  if (!(await showWallpaper(blob, theme.tone))) return;
+  saveTheme(theme);
 
   try {
     await store.set("wallpaper", blob);
   } catch {
     showToast("Couldn't save this wallpaper. It will show until you close the tab.");
   }
-
-  try {
-    saveTheme(await themeFromImage(blob));
-  } catch {
-    saveTheme(DEFAULT_THEME);
-  }
 }
 
 async function removeWallpaper() {
   const previous = await store.get("wallpaper").catch(() => null);
   await store.delete("wallpaper").catch(() => {});
-  await showWallpaper(null);
   saveTheme(DEFAULT_THEME);
+  await showWallpaper(null);
   if (previous) showToast("Wallpaper removed", { label: "Undo", run: () => setWallpaper(previous) });
 }
 
@@ -339,7 +378,9 @@ async function loadWallpaper() {
     if (version === wallpaperVersion) await showWallpaper(saved);
   } catch (err) {
     console.warn("Couldn't load wallpaper:", err);
+  } finally {
     wallpaperEl.classList.add("is-loaded");
+    document.body.classList.add("is-ready");
   }
 }
 
@@ -452,13 +493,10 @@ function addWidget(data, { place = "auto", animate = true } = {}) {
 
   widget.el = h("div");
   widget.el.addEventListener("pointerdown", (e) => onWidgetPointerDown(widget, e));
-  widget.el.addEventListener("dblclick", () => {
-    if (editMode && isLinkType(widget.type)) openLinkDialog({ widget });
-  });
   widget.el.addEventListener("contextmenu", (e) => {
-    if (!editMode) return;
+    if (isTyping(e.target) && !editMode) return; // keep the normal menu inside notes/search
     e.preventDefault();
-    removeWidget(widget);
+    openContextMenu(widget, e.clientX, e.clientY);
   });
 
   renderWidget(widget);
@@ -477,7 +515,7 @@ function renderWidget(widget) {
   const def = WIDGET_TYPES[widget.type];
   const removeButton = h(
     "button",
-    { class: "widget__remove", type: "button", title: "Remove", "aria-label": `Remove ${widget.name ?? def.label}` },
+    { class: "widget__badge widget__remove", type: "button", title: "Remove", "aria-label": `Remove ${widget.name ?? def.label}` },
     icon("close")
   );
   removeButton.addEventListener("click", (e) => {
@@ -487,6 +525,19 @@ function renderWidget(widget) {
 
   widget.el.className = `widget widget--${widget.type}`;
   widget.el.replaceChildren(def.render(widget), removeButton);
+
+  if (isLinkType(widget.type)) {
+    const editButton = h(
+      "button",
+      { class: "widget__badge widget__edit", type: "button", title: "Edit", "aria-label": `Edit ${widget.name}` },
+      icon("pencil")
+    );
+    editButton.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLinkDialog({ widget });
+    });
+    widget.el.append(editButton);
+  }
   positionWidget(widget);
 }
 
@@ -593,7 +644,7 @@ function tick() {
 // ---------- Dragging ----------
 
 function onWidgetPointerDown(widget, e) {
-  if (!editMode || e.button !== 0 || e.target.closest(".widget__remove")) return;
+  if (!editMode || e.button !== 0 || e.target.closest(".widget__badge")) return;
   e.preventDefault();
 
   const el = widget.el;
@@ -630,7 +681,12 @@ function onWidgetPointerDown(widget, e) {
     el.removeEventListener("pointermove", onMove);
     el.removeEventListener("pointerup", onEnd);
     el.removeEventListener("pointercancel", onEnd);
-    if (!dragging) return;
+
+    // A click without dragging edits the link
+    if (!dragging) {
+      if (isLinkType(widget.type)) openLinkDialog({ widget });
+      return;
+    }
 
     el.classList.remove("is-dragging");
     dropGhost.hidden = true;
@@ -749,6 +805,7 @@ function openLinkDialog({ widget = null, type = "link-small" } = {}) {
 
   $("#linkDialogTitle").textContent = widget ? "Edit shortcut" : "Add shortcut";
   $("#linkSave").textContent = widget ? "Save" : "Add";
+  $("#linkDelete").hidden = !widget;
   setLinkError(null);
   updatePreview();
   refreshPreviewIcon.now(normalizeUrl(linkUrl.value));
@@ -816,6 +873,12 @@ linkForm.addEventListener("submit", (e) => {
 });
 
 $("#linkCancel").addEventListener("click", () => linkDialog.close());
+
+$("#linkDelete").addEventListener("click", () => {
+  const widget = editingWidget;
+  linkDialog.close();
+  if (widget) removeWidget(widget);
+});
 
 // Clicking the dimmed backdrop closes the dialog
 linkDialog.addEventListener("click", (e) => {
@@ -904,6 +967,51 @@ function linkTextFromHtml(html) {
   return text.length > 40 ? text.slice(0, 39).trimEnd() + "…" : text;
 }
 
+// ---------- Right-click menu ----------
+
+const contextMenu = $("#contextMenu");
+let contextWidget = null;
+
+function openContextMenu(widget, x, y) {
+  contextWidget = widget;
+  const isLink = isLinkType(widget.type);
+  contextMenu.querySelectorAll("[data-link-only]").forEach((item) => (item.hidden = !isLink));
+  contextMenu.querySelector('[data-ctx="arrange"]').hidden = editMode;
+  contextMenu.querySelector('[data-ctx="remove"]').textContent = isLink
+    ? "Remove shortcut"
+    : `Remove ${WIDGET_TYPES[widget.type].label.toLowerCase()}`;
+
+  setMenuOpen(false);
+  contextMenu.classList.add("is-open");
+  const { offsetWidth: width, offsetHeight: height } = contextMenu;
+  contextMenu.style.left = Math.min(x, window.innerWidth - width - 8) + "px";
+  contextMenu.style.top = Math.min(y, window.innerHeight - height - 8) + "px";
+}
+
+function closeContextMenu() {
+  contextMenu.classList.remove("is-open");
+  contextWidget = null;
+}
+
+contextMenu.addEventListener("click", (e) => {
+  const item = e.target.closest("button");
+  const widget = contextWidget;
+  if (!item || !widget) return;
+  closeContextMenu();
+
+  const action = item.dataset.ctx;
+  if (action === "open-new") window.open(widget.url, "_blank", "noopener");
+  else if (action === "edit") openLinkDialog({ widget });
+  else if (action === "arrange") setEditMode(true);
+  else if (action === "remove") removeWidget(widget);
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (!contextMenu.contains(e.target)) closeContextMenu();
+});
+window.addEventListener("blur", closeContextMenu);
+window.addEventListener("resize", closeContextMenu);
+
 // ---------- Toast ----------
 
 let toastTimer;
@@ -933,7 +1041,8 @@ document.addEventListener("keydown", (e) => {
   if (linkDialog.open) return;
 
   if (e.key === "Escape") {
-    if (menu.classList.contains("is-open")) setMenuOpen(false);
+    if (contextMenu.classList.contains("is-open")) closeContextMenu();
+    else if (menu.classList.contains("is-open")) setMenuOpen(false);
     else if (editMode) setEditMode(false);
     return;
   }

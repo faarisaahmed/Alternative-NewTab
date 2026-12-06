@@ -22,7 +22,7 @@ A minimal, customizable replacement for Chrome's new tab page. You arrange frost
 - **Easy shortcuts**: add a link in a small form with a live preview, or just drag a link (from the address bar, bookmarks bar or any page) onto the new tab.
 - **Your wallpaper**: pick an image, or drop one onto the page. Large images are fine because they're stored in IndexedDB.
 - **Adapts to your wallpaper**: the accent color and the edit-mode glow are taken from the wallpaper's colors, and the glass gets darker on bright images so text stays readable.
-- **Edit mode**: drag widgets on a snapping grid (a preview shows where each one will land), remove them with **×**, and double-click a link to edit it. Removing something can be undone.
+- **Easy editing**: right-click any shortcut to open it in a new tab, edit it or remove it. In edit mode, drag widgets on a snapping grid (a preview shows where each one will land) and click a link to edit it. Removing something can be undone.
 - **Private and lightweight**: no build step, no dependencies, no tracking, no extension permissions.
 
 ## Installation
@@ -50,8 +50,8 @@ Open **https://faarisaahmed.github.io/Alternative-NewTab/** and set it as your h
 | Add a shortcut quickly | Drag any link onto the page |
 | Change wallpaper | **+** → **Change wallpaper**, or drop an image onto the page |
 | Rearrange | Click **✎** to enter edit mode, then drag widgets |
-| Edit a link | In edit mode, double-click it |
-| Remove a widget | In edit mode, click its **×** (or right-click it) |
+| Edit a shortcut | Right-click it → **Edit shortcut**, or click it in edit mode |
+| Remove a widget | Right-click it → **Remove**, or click its **×** in edit mode |
 | Finish editing | Click **✓** or press <kbd>Esc</kbd> |
 | Search | Press <kbd>/</kbd> to focus the search bar |
 | Start over | **+** → **Reset layout** (keeps your wallpaper, can be undone) |

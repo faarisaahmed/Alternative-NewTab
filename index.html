@@ -14,7 +14,7 @@
   <main id="widgetArea" class="widget-area" aria-label="Widgets"></main>
 
   <div class="edit-hint" role="status">
-    Drag to move · Double-click a link to edit it · Drop a link anywhere to add it
+    Drag to move · Click a link to edit it · Drop a link anywhere to add it
   </div>
 
   <div class="drop-overlay" aria-hidden="true">
@@ -40,6 +40,14 @@
     <button id="editButton" class="dock-btn" type="button" data-icon="pencil"
             title="Edit layout" aria-label="Edit layout" aria-pressed="false"></button>
   </nav>
+
+  <div id="contextMenu" class="menu context-menu" role="menu">
+    <button class="menu__item" type="button" role="menuitem" data-ctx="open-new" data-link-only>Open in new tab</button>
+    <button class="menu__item" type="button" role="menuitem" data-ctx="edit" data-link-only>Edit shortcut</button>
+    <button class="menu__item" type="button" role="menuitem" data-ctx="arrange">Rearrange widgets</button>
+    <hr class="menu__sep">
+    <button class="menu__item menu__item--danger" type="button" role="menuitem" data-ctx="remove">Remove</button>
+  </div>
 
   <dialog id="linkDialog" class="dialog" aria-labelledby="linkDialogTitle">
     <form id="linkForm" class="dialog__form" novalidate>
@@ -75,6 +83,7 @@
       <p id="linkError" class="form-error" role="alert" hidden></p>
 
       <div class="dialog__actions">
+        <button id="linkDelete" class="btn btn--danger" type="button" hidden>Remove</button>
         <button id="linkCancel" class="btn" type="button">Cancel</button>
         <button id="linkSave" class="btn btn--primary" type="submit">Add</button>
       </div>
