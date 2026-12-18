@@ -20,11 +20,11 @@ A minimal, customizable replacement for Chrome's new tab page. You arrange frost
   | Greeting | 4×1 | "Good morning / afternoon / evening" |
   | Notes | 2×2 | A quick scratchpad that saves as you type |
 - **Easy shortcuts**: add a link in a small form with a live preview, or just drag a link (from the address bar, bookmarks bar or any page) onto the new tab.
-- **Accurate icons**: each app gets its own icon, so Google Docs, Sheets, Slides, Forms, Drive and Gmail don't all show the generic Google logo. Sites without an icon get a letter tile, and you can paste your own icon for any shortcut.
+- **Accurate icons**: each app gets its own icon, so Google Docs, Sheets, Slides, Forms, Drive and Gmail don't all show the generic Google logo. You can paste your own icon for any shortcut.
 - **Fonts**: pick the font for the clock, greeting, search bar and links (Playfair Display by default).
 - **Your wallpaper**: pick an image, or drop one onto the page. Large images are fine because they're stored in IndexedDB.
 - **Adapts to your wallpaper**: the accent color and the edit-mode glow are taken from the wallpaper's colors, and the glass gets darker on bright images so text stays readable.
-- **Easy editing**: right-click any shortcut to open it in a new tab, edit it or remove it. In edit mode, drag widgets on a snapping grid (a preview shows where each one will land) and click a link to edit it. Removing something can be undone.
+- **Easy editing**: shortcuts open in a new tab; right-click one to edit or remove it. In edit mode, drag widgets on a snapping grid (a preview shows where each one will land) and click a link to edit it. Removing something can be undone.
 - **Private and lightweight**: no build step, no dependencies, no tracking, no extension permissions.
 
 ## Installation

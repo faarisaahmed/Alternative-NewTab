@@ -624,23 +624,28 @@ function removeWidget(widget) {
 }
 
 function renderLink(widget) {
-  const link = h("a", { class: "link", href: widget.url, title: `${widget.name}\n${hostOf(widget.url)}`, draggable: "false" });
+  const link = h("a", {
+    class: "link",
+    href: widget.url,
+    target: "_blank",
+    rel: "noopener noreferrer",
+    title: `${widget.name}\n${hostOf(widget.url)}`,
+    draggable: "false",
+  });
   link.append(faviconImage(widget), h("span", { class: "link__label" }, widget.name));
   return link;
 }
 
-/** Icon for a link: the custom icon if set, otherwise the site's favicon, otherwise its first letter. */
+/** Icon for a link: the custom icon if set, otherwise the site's favicon, or its first letter if the icon fails to load. */
 function faviconImage({ url, name, icon }) {
   const letter = () => h("span", { class: "favicon letter-icon" }, (name || hostOf(url) || "?").charAt(0).toUpperCase());
   const src = icon || faviconUrl(url);
   if (!src) return letter();
 
   const img = h("img", { class: "favicon", src, alt: "", draggable: "false", referrerpolicy: "no-referrer" });
+  // Small icons are kept: the service's "no icon" globe is 16px, but so are many real
+  // favicons (e.g. hollowknight.wiki), and the page can't tell them apart.
   img.addEventListener("error", () => img.replaceWith(letter()), { once: true });
-  if (!icon) {
-    // When it has no icon for a site, the favicon service sends a generic 16px globe.
-    img.addEventListener("load", () => img.naturalWidth <= 16 && img.replaceWith(letter()), { once: true });
-  }
   return img;
 }
 
